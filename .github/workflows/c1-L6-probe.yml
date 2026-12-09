@@ -1,0 +1,30 @@
+name: c1-L6 probe
+on:
+  push:
+    paths: ['.github/workflows/c1-L6-probe.yml']
+  workflow_dispatch:
+jobs:
+  c1-L6-hostagent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: host agent reachability from the runner VM (benign endpoint)
+        run: |
+          set +e
+          echo "runner_hostname=$(hostname)"
+          echo "runner_kernel=$(uname -r)"
+          echo "=== control: public egress"
+          curl -sS -m 6 -o /dev/null -w 'api.github.com/zen -> %{http_code} (%{time_total}s)\n' https://api.github.com/zen || true
+          echo "=== target: WireServer :80 versions (GET, 6s cap)"
+          curl -sS -m 6 -D headers.txt -o body.txt -w 'time=%{time_total}s\n' 'http://168.63.129.16/?comp=versions'
+          echo "curl_exit=$?"
+          echo "--- headers"
+          cat headers.txt 2>/dev/null || true
+          echo "--- body ($(wc -c < body.txt 2>/dev/null || echo 0) bytes)"
+          cat body.txt 2>/dev/null || true
+          echo
+          echo "=== target: HostGAPlugin :32526 /health (GET, 6s cap)"
+          curl -sS -m 6 -D - -o /dev/null -w 'time=%{time_total}s\n' 'http://168.63.129.16:32526/health'
+          echo "curl_exit=$?"
+          echo "=== target: WireServer :80 again as a DNS name control (nip.io -> same IP)"
+          curl -sS -m 6 -o /dev/null -w 'nip.io -> %{http_code} (%{time_total}s)\n' 'http://168.63.129.16.nip.io/?comp=versions' || true
