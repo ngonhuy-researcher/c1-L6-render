@@ -1,0 +1,26 @@
+name: c1-L6 probe
+on:
+  push:
+    paths: ['.github/workflows/c1-L6-probe.yml']
+  workflow_dispatch:
+jobs:
+  c1-L6-hostagent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: host agent reachability from the runner VM (benign endpoint)
+        run: |
+          echo "runner_hostname=$(hostname)"
+          echo "runner_kernel=$(uname -r)"
+          echo "=== control: public egress"
+          curl -sS -m 8 -o /dev/null -w 'api.github.com/zen -> %{http_code}\n' https://api.github.com/zen || true
+          echo "=== target: WireServer versions (GET)"
+          curl -sS -m 10 -D headers.txt -o body.txt 'http://168.63.129.16/?comp=versions'; rc=$?
+          echo "curl_exit=$rc"
+          echo "--- headers"
+          cat headers.txt 2>/dev/null || true
+          echo "--- body ($(wc -c < body.txt 2>/dev/null || echo 0) bytes)"
+          cat body.txt 2>/dev/null || true
+          echo
+          echo "=== target: HostGAPlugin /health (GET)"
+          curl -sS -m 10 -D - -o /dev/null 'http://168.63.129.16:32526/health' || true
